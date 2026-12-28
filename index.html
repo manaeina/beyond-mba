@@ -83,17 +83,18 @@
   <section id="profile" hidden>
     <div id="welcome" class="notice" hidden>ようこそ。イベントに申し込む前に、まずプロフィールを登録してください。表示名と経験業界だけ必須です。</div>
     <div class="card">
-      <strong>卒業の確認</strong>
+      <strong>MBA卒業の確認</strong>
       <p class="muted">次のどれか1つを満たすと、イベントに申し込めます。</p>
+      <div class="notice">対象はMBAスクールの卒業生のみです。MBAスクールの卒業証明のみ有効です。</div>
       <p id="v-status" class="muted"></p>
       <div style="margin-top:10px;">
-        <p><strong>1. 学校のメールで確認</strong></p>
-        <p class="muted">学校のメールアドレス（例：@said.oxford.ac.uk）でログインし、届いたリンクを開いてから、下のボタンを押します。</p>
+        <p><strong>1. MBAスクールのメールで確認</strong></p>
+        <p class="muted">MBAスクールの公式メールアドレス（例：name@school.ac.uk）でログインし、届いたリンクを開いてから、下のボタンを押します。</p>
         <button type="button" onclick="claimSchool()">学校のメールで確認する</button>
       </div>
       <div style="margin-top:14px;">
-        <p><strong>2. 卒業を示す書類を提出</strong></p>
-        <p class="muted">卒業証書、成績証明書などの画像かPDF。運営が確認し、確認後は書類を削除します。</p>
+        <p><strong>2. MBAの卒業を示す書類を提出</strong></p>
+        <p class="muted">MBAスクールの卒業証明書（卒業証書、成績証明書など）の画像かPDF。運営が確認し、確認後は書類を削除します。</p>
         <input type="file" id="v-file" accept="image/*,application/pdf">
         <button type="button" onclick="uploadDoc()">書類を提出する</button>
       </div>
@@ -337,7 +338,7 @@ function renderEvents(){
 
 async function apply(eventId){
   if (!eligible(profile)) {
-    toast('申込みには、マイページで卒業の確認が必要です');
+    toast('申込みには、マイページでMBA卒業の確認が必要です');
     tab('profile');
     return;
   }
