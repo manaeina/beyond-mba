@@ -294,7 +294,8 @@ function renderEvents(){
     const price = ev.price_yen ? `<p class="muted">参加費：${Number(ev.price_yen).toLocaleString()}円（仮）</p>` : '';
     return `<article class="card ${ev.kind === 'special' ? '' : ''}">
       <div class="row"><strong>${esc(fmtDate(ev.starts_at))}</strong><span class="tag">${esc(KIND[ev.kind] || ev.kind)}</span></div>
-      <p>${esc(ev.area)}・${esc(ev.title)}</p>
+      <p><strong>${esc(ev.title)}</strong></p>
+      <p class="muted">場所：${esc(ev.area)}</p>
       <p class="muted">${ev.min_size}〜${ev.max_size}人 ・ 現在${n}人 ・ ${esc(seatText(ev))}</p>
       ${price}
       ${btn}
@@ -350,7 +351,8 @@ async function renderStatus(){
     }
     return `<article class="card">
       <div class="row"><strong>${esc(fmtDate(ev.starts_at))}</strong><span class="tag">${esc(KIND[ev.kind] || ev.kind)}</span></div>
-      <p>${esc(ev.area)}・${esc(ev.title)}</p>
+      <p><strong>${esc(ev.title)}</strong></p>
+      <p class="muted">場所：${esc(ev.area)}</p>
       ${body}
       ${venueHtml(ev, n)}
       <button class="danger" onclick="cancel('${ev.id}')">申込みを取り消す</button>
