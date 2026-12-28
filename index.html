@@ -104,6 +104,14 @@
         <input type="text" id="v-endorse-code" placeholder="同級生の推薦コードを入力">
         <button type="button" onclick="endorseByCode()">推薦する</button>
       </div>
+      <div style="margin-top:14px;">
+        <p><strong>4. 招待コードで確認</strong></p>
+        <p class="muted">確認済みの方は、招待コードを作って卒業生に渡せます（1人あたり未使用5件まで）。招待を受けた人は、ここに入力すると推薦として記録されます。</p>
+        <button type="button" onclick="createInvite()">招待コードを作る</button>
+        <p class="muted">招待コード：<strong id="v-invite">---</strong></p>
+        <input type="text" id="v-invite-in" placeholder="招待コードを入力">
+        <button type="button" onclick="redeemInvite()">招待コードで確認する</button>
+      </div>
     </div>
     <form id="profile-form" class="card">
       <strong>プロフィール</strong>
@@ -424,6 +432,23 @@ async function endorseByCode(){
   if (error) { toast('推薦できませんでした：' + error.message); return; }
   $('#v-endorse-code').value = '';
   toast(data === 'verified' ? '推薦が2件そろい、確認済みになりました' : '推薦を受け付けました');
+  await loadProfile();
+}
+
+async function createInvite(){
+  const { data, error } = await sb.rpc('create_invite');
+  if (error) { toast('招待コードを作れませんでした：' + error.message); return; }
+  $('#v-invite').textContent = data;
+  toast('招待コードを作りました');
+}
+
+async function redeemInvite(){
+  const code = $('#v-invite-in').value.trim();
+  if (!code) { toast('招待コードを入力してください'); return; }
+  const { data, error } = await sb.rpc('redeem_invite', { p_code: code });
+  if (error) { toast('確認できませんでした：' + error.message); return; }
+  $('#v-invite-in').value = '';
+  toast(data === 'verified' ? '確認済みになりました' : '招待を受け付けました');
   await loadProfile();
 }
 
