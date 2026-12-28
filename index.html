@@ -89,8 +89,11 @@
       <p id="v-status" class="muted"></p>
       <div style="margin-top:10px;">
         <p><strong>1. MBAスクールのメールで確認</strong></p>
-        <p class="muted">MBAスクールの公式メールアドレス（例：name@school.ac.uk）でログインし、届いたリンクを開いてから、下のボタンを押します。</p>
-        <button type="button" onclick="claimSchool()">学校のメールで確認する</button>
+        <p class="muted">MBAスクールの公式メールアドレス（例：name@school.ac.uk）を入力すると、そのアドレスに確認のリンクが届きます。リンクを開いたら、下のボタンを押してください。</p>
+        <p class="muted">※確認が終わると、このアカウントのログイン用メールアドレスも、そのスクールのアドレスに変わります。</p>
+        <input type="email" id="v-school-email" placeholder="name@school.ac.uk">
+        <button type="button" onclick="sendSchoolCheck()">確認メールを送る</button>
+        <button type="button" onclick="claimSchool()">確認が終わったら押す</button>
       </div>
       <div style="margin-top:14px;">
         <p><strong>2. MBAの卒業を示す書類を提出</strong></p>
@@ -400,6 +403,14 @@ function showVerification(p){
   $('#v-status').textContent = p.verified
     ? `確認済み（${VERIFY_LABEL[p.verified_by] || '確認済み'}）`
     : '未確認';
+}
+
+async function sendSchoolCheck(){
+  const email = $('#v-school-email').value.trim();
+  if (!email) { toast('MBAスクールのメールアドレスを入力してください'); return; }
+  const { error } = await sb.auth.updateUser({ email });
+  if (error) { toast('送れませんでした：' + error.message); return; }
+  toast('確認メールを送りました。リンクを開いてから、下のボタンを押してください');
 }
 
 async function claimSchool(){
