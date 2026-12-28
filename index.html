@@ -81,6 +81,7 @@
   </section>
 
   <section id="profile" hidden>
+    <div id="welcome" class="notice" hidden>ようこそ。イベントに申し込む前に、まずプロフィールを登録してください。表示名と経験業界だけ必須です。</div>
     <form id="profile-form" class="card">
       <strong>プロフィール</strong>
       <label>表示名（ニックネーム可）<input type="text" id="p-name" maxlength="20" required></label>
@@ -226,6 +227,7 @@ async function loadProfile(){
   const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   if (error) { toast('プロフィールを読み込めませんでした'); return; }
   profile = data;
+  $('#welcome').hidden = !!data;
   if (!data) return;
   $('#p-name').value = data.display_name ?? '';
   $('#p-school').value = data.business_school ?? '';
@@ -350,11 +352,18 @@ async function renderStatus(){
       <div class="row"><strong>${esc(fmtDate(ev.starts_at))}</strong><span class="tag">${esc(KIND[ev.kind] || ev.kind)}</span></div>
       <p>${esc(ev.area)}・${esc(ev.title)}</p>
       ${body}
+      ${venueHtml(ev, n)}
       <button class="danger" onclick="cancel('${ev.id}')">申込みを取り消す</button>
       <button class="link" onclick="openReport('${ev.id}')">通報</button>
     </article>`;
   }));
   $('#status-list').innerHTML = cards.join('');
+}
+
+function venueHtml(ev, n){
+  if (n < ev.min_size) return '';
+  if (ev.venue_name) return `<p class="muted">会場：${esc(ev.venue_name)}${ev.venue_address ? '（' + esc(ev.venue_address) + '）' : ''}${ev.venue_note ? '　' + esc(ev.venue_note) : ''}</p>`;
+  return '<p class="muted">会場は運営が手配中です。決まり次第ご案内します。</p>';
 }
 
 function openReport(eventId){
@@ -398,7 +407,7 @@ function setUser(u){
   $('#login').hidden = !!u;
   $('#nav').hidden = !u;
   if (u) {
-    loadProfile().then(() => tab('events'));
+    loadProfile().then(() => tab(profile ? 'events' : 'profile'));
   } else {
     ['events','status','profile'].forEach(s => $('#' + s).hidden = true);
   }
