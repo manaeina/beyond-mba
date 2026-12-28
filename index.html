@@ -82,6 +82,29 @@
 
   <section id="profile" hidden>
     <div id="welcome" class="notice" hidden>ようこそ。イベントに申し込む前に、まずプロフィールを登録してください。表示名と経験業界だけ必須です。</div>
+    <div class="card">
+      <strong>卒業の確認</strong>
+      <p class="muted">次のどれか1つを満たすと、イベントに申し込めます。</p>
+      <p id="v-status" class="muted"></p>
+      <div style="margin-top:10px;">
+        <p><strong>1. 学校のメールで確認</strong></p>
+        <p class="muted">学校のメールアドレス（例：@said.oxford.ac.uk）でログインし、届いたリンクを開いてから、下のボタンを押します。</p>
+        <button type="button" onclick="claimSchool()">学校のメールで確認する</button>
+      </div>
+      <div style="margin-top:14px;">
+        <p><strong>2. 卒業を示す書類を提出</strong></p>
+        <p class="muted">卒業証書、成績証明書などの画像かPDF。運営が確認し、確認後は書類を削除します。</p>
+        <input type="file" id="v-file" accept="image/*,application/pdf">
+        <button type="button" onclick="uploadDoc()">書類を提出する</button>
+      </div>
+      <div style="margin-top:14px;">
+        <p><strong>3. 同級生2人の推薦</strong></p>
+        <p class="muted">あなたの推薦コード：<strong id="v-code">---</strong>（同級生に伝えてください）</p>
+        <p class="muted">確認済みの同級生から、この2件の推薦がそろうと確認されます。</p>
+        <input type="text" id="v-endorse-code" placeholder="同級生の推薦コードを入力">
+        <button type="button" onclick="endorseByCode()">推薦する</button>
+      </div>
+    </div>
     <form id="profile-form" class="card">
       <strong>プロフィール</strong>
       <label>表示名（ニックネーム可）<input type="text" id="p-name" maxlength="20" required></label>
@@ -173,7 +196,7 @@ function toast(msg){
 }
 
 function eligible(p){
-  return !!p;
+  return !!p && p.verified;
 }
 
 function fmtDate(iso){
@@ -228,6 +251,7 @@ async function loadProfile(){
   if (error) { toast('プロフィールを読み込めませんでした'); return; }
   profile = data;
   $('#welcome').hidden = !!data;
+  showVerification(data);
   if (!data) return;
   $('#p-name').value = data.display_name ?? '';
   $('#p-school').value = data.business_school ?? '';
@@ -265,7 +289,7 @@ async function saveProfile(e){
   if (linkedin && !/^https:\/\/(www\.)?linkedin\.com\//.test(linkedin)) { toast('LinkedInのURLは https://www.linkedin.com/ で始めてください'); return; }
   const { error } = await sb.from('profiles').upsert(payload);
   if (error) { toast('保存できませんでした：' + error.message); return; }
-  profile = payload;
+  await loadProfile();
   toast('プロフィールを保存しました');
 }
 
@@ -305,7 +329,7 @@ function renderEvents(){
 
 async function apply(eventId){
   if (!eligible(profile)) {
-    toast('申込みには、プロフィールの保存が必要です');
+    toast('申込みには、マイページで卒業の確認が必要です');
     tab('profile');
     return;
   }
@@ -360,6 +384,47 @@ async function renderStatus(){
     </article>`;
   }));
   $('#status-list').innerHTML = cards.join('');
+}
+
+const VERIFY_LABEL = { school_email: '学校のメール', document: '卒業書類', peer: '同級生の推薦' };
+
+function showVerification(p){
+  $('#v-code').textContent = p?.endorse_code ?? '---';
+  if (!p) { $('#v-status').textContent = '未確認（プロフィールを保存すると、確認の手続きができます）'; return; }
+  $('#v-status').textContent = p.verified
+    ? `確認済み（${VERIFY_LABEL[p.verified_by] || '確認済み'}）`
+    : '未確認';
+}
+
+async function claimSchool(){
+  const { data, error } = await sb.rpc('claim_school_email_verification');
+  if (error) { toast('確認できませんでした：' + error.message); return; }
+  if (!data) { toast('ログインに使ったメールが、対象の学校のものではありません'); return; }
+  toast('学校のメールで確認しました');
+  await loadProfile();
+}
+
+async function uploadDoc(){
+  const f = $('#v-file').files[0];
+  if (!f) { toast('書類のファイルを選んでください'); return; }
+  const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+  const path = `${user.id}/${Date.now()}-${safeName}`;
+  const up = await sb.storage.from('verification-docs').upload(path, f);
+  if (up.error) { toast('アップロードできませんでした：' + up.error.message); return; }
+  const ins = await sb.from('verification_requests').insert({ user_id: user.id, document_path: path });
+  if (ins.error) { toast('提出できませんでした：' + ins.error.message); return; }
+  $('#v-file').value = '';
+  toast('書類を提出しました。運営が確認します');
+}
+
+async function endorseByCode(){
+  const code = $('#v-endorse-code').value.trim();
+  if (!code) { toast('推薦コードを入力してください'); return; }
+  const { data, error } = await sb.rpc('endorse', { p_code: code });
+  if (error) { toast('推薦できませんでした：' + error.message); return; }
+  $('#v-endorse-code').value = '';
+  toast(data === 'verified' ? '推薦が2件そろい、確認済みになりました' : '推薦を受け付けました');
+  await loadProfile();
 }
 
 function venueHtml(ev, n){
