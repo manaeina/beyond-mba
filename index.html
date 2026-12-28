@@ -72,6 +72,12 @@
   <section id="events" hidden>
     <div class="notice">対象：海外MBA卒業生（卒業年・年齢は問いません）。決済と会場の確定は、この画面では行いません。</div>
     <div class="filter" id="filter"></div>
+    <div class="card">
+      <strong>友人の招待コードで申し込む</strong>
+      <p class="muted">友人から受け取ったコードを入力すると、そのイベントに申し込めます（MBA卒業の確認が済んだ方のみ）。</p>
+      <input type="text" id="ev-invite-in" placeholder="招待コードを入力">
+      <button class="primary" onclick="redeemEventInvite()">申し込む</button>
+    </div>
     <div id="event-list"></div>
   </section>
 
@@ -381,6 +387,8 @@ async function renderStatus(){
       <p class="muted">場所：${esc(ev.area)}</p>
       ${body}
       ${venueHtml(ev, n)}
+      <button onclick="inviteFriend('${ev.id}')">友人を誘う</button>
+      <p id="inv-${ev.id}" class="muted"></p>
       <button class="danger" onclick="cancel('${ev.id}')">申込みを取り消す</button>
       <button class="link" onclick="openReport('${ev.id}')">通報</button>
     </article>`;
@@ -434,6 +442,26 @@ async function createInvite(){
   toast('招待コードを作りました');
 }
 
+
+async function inviteFriend(eventId){
+  const { data, error } = await sb.rpc('create_event_invite', { p_event: eventId });
+  if (error) { toast('招待コードを作れませんでした：' + error.message); return; }
+  const el = document.getElementById('inv-' + eventId);
+  if (el) el.textContent = '友人への招待コード：' + data + '（友人は、イベント一覧の「友人の招待コードで申し込む」に入力します）';
+  toast('招待コードを作りました');
+}
+
+async function redeemEventInvite(){
+  if (!profile) { toast('先にプロフィールを保存してください'); return; }
+  const code = $('#ev-invite-in').value.trim();
+  if (!code) { toast('招待コードを入力してください'); return; }
+  const { error } = await sb.rpc('redeem_event_invite', { p_code: code });
+  if (error) { toast('申し込めませんでした：' + error.message); return; }
+  $('#ev-invite-in').value = '';
+  toast('申し込みました');
+  await loadEvents();
+  renderStatus();
+}
 
 function venueHtml(ev, n){
   if (n < ev.min_size) return '';
