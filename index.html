@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond MBA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --navy:#1b2550; --violet:#6b4fbb; --blue:#2e6bd6; --bg:#eef0f8; --card:#fff; --line:#d7dbec; --muted:#5b6078; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--navy); line-height:1.6; }
+  header { background:linear-gradient(160deg,#1b2550,#3a3f8f 55%,#6b4fbb); color:#fff; padding:28px 18px 22px; }
+  header h1 { margin:0; font-size:28px; letter-spacing:.02em; }
+  header .sub { margin:4px 0 0; font-size:12px; opacity:.85; }
+  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  nav button { flex:1; padding:12px 4px; border:0; background:none; color:var(--muted); font:inherit; cursor:pointer; border-bottom:2px solid transparent; }
+  nav button.on { color:var(--violet); border-bottom-color:var(--violet); font-weight:600; }
+  main { max-width:480px; margin:0 auto; padding:16px; }
+  section[hidden], nav[hidden], .modal[hidden] { display:none !important; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; box-shadow:0 8px 20px -14px rgba(27,37,80,.35); }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tag { font-size:11px; background:var(--blue); color:#fff; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+  .muted { color:var(--muted); font-size:13px; margin:4px 0; }
+  .notice { background:#e8eeff; color:var(--navy); border-radius:12px; padding:10px 12px; font-size:12px; margin-bottom:12px; }
+  button { font:inherit; border:1px solid var(--violet); background:#fff; color:var(--violet); border-radius:999px; padding:8px 16px; cursor:pointer; margin-top:6px; }
+  button.primary { background:linear-gradient(135deg,#1b2550,#6b4fbb); color:#fff; border-color:transparent; }
+  button.danger { color:#b3261e; border-color:#b3261e; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.link { border:0; background:none; color:var(--muted); text-decoration:underline; padding:2px 0; margin:0 0 0 8px; font-size:12px; }
+  input[type=text], input[type=email], input[type=url], input[type=number], select, textarea { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:#fff; margin-top:4px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-top:12px; }
+  .checks label { display:inline-flex; align-items:center; gap:4px; margin:6px 10px 0 0; color:var(--navy); font-size:14px; }
+  .checks input { width:auto; margin:0; }
+  .filter { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  .filter button { margin-top:0; padding:6px 12px; font-size:13px; }
+  .filter button.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  ul.members { list-style:none; padding:0; margin:8px 0 0; }
+  ul.members li { border-top:1px solid var(--line); padding:8px 0; font-size:14px; }
+  .modal { position:fixed; inset:0; background:rgba(20,24,42,.5); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal-box { background:#fff; border-radius:16px; padding:20px; max-width:420px; width:100%; max-height:90vh; overflow:auto; }
+  .urgent { background:#fde8e4; color:#8a2a1a; border-radius:10px; padding:8px 10px; font-size:13px; margin-top:12px; }
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--navy); color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; max-width:90%; z-index:20; }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Beyond MBA</h1>
+  <p class="sub">海外MBA卒業生のためのネットワーキングプラットフォーム</p>
+</header>
+
+<nav id="nav" hidden>
+  <button class="on" data-t="events">イベント</button>
+  <button data-t="status">申込み状況</button>
+  <button data-t="profile">マイページ</button>
+</nav>
+
+<main>
+  <section id="login">
+    <div class="card">
+      <strong>ログイン</strong>
+      <p class="muted">メールアドレスに届くリンクを開くと、ログインできます。</p>
+      <input id="email" type="email" placeholder="メールアドレス" autocomplete="email">
+      <button class="primary" id="send-link">ログイン用リンクを送る</button>
+      <p class="muted" id="login-msg"></p>
+    </div>
+  </section>
+
+  <section id="events" hidden>
+    <div class="notice">対象：海外MBA卒業生（卒業年・年齢は問いません）。決済と会場の確定は、この画面では行いません。</div>
+    <div class="filter" id="filter"></div>
+    <div id="event-list"></div>
+  </section>
+
+  <section id="status" hidden>
+    <div class="notice">成立前は、他の参加者の情報は表示しません。</div>
+    <div id="status-list"></div>
+  </section>
+
+  <section id="profile" hidden>
+    <form id="profile-form" class="card">
+      <strong>プロフィール</strong>
+      <label>表示名（ニックネーム可）<input type="text" id="p-name" maxlength="20" required></label>
+      <label>出身ビジネススクール<input type="text" id="p-school" maxlength="40"></label>
+      <label>卒業年（任意）<input type="number" id="p-year" min="1950" max="2035" placeholder="例：2023"></label>
+      <label>年齢（任意）
+        <select id="p-age">
+          <option value="">選択してください</option>
+          <option>29歳以下</option><option>30〜34歳</option><option>35歳以上</option>
+        </select>
+      </label>
+      <label>現在の役職（任意）<input type="text" id="p-title" maxlength="30"></label>
+      <label>出身地（任意）<input type="text" id="p-hometown" maxlength="20"></label>
+      <label>出身大学（任意）<input type="text" id="p-university" maxlength="40"></label>
+      <label>出身高校（任意）<input type="text" id="p-highschool" maxlength="40"></label>
+      <label>LinkedIn URL（任意）<input type="url" id="p-linkedin" maxlength="120" placeholder="https://www.linkedin.com/in/..."></label>
+      <label>これまでの経験業界（複数可）</label>
+      <div class="checks" id="p-industries"></div>
+      <label>職種（複数可）</label>
+      <div class="checks" id="p-functions"></div>
+      <label>交流の目的（複数可）</label>
+      <div class="checks" id="p-goals"></div>
+      <button class="primary" type="submit">保存する</button>
+    </form>
+
+    <div class="card">
+      <strong>安全・相談窓口</strong>
+      <p class="muted">ハラスメントや困ったことがあれば、参加者の「通報」から運営に連絡できます。</p>
+      <p class="muted">緊急の場合は110番へ。</p>
+      <button onclick="signOut()">ログアウト</button>
+    </div>
+  </section>
+</main>
+
+<div id="report-modal" class="modal" hidden>
+  <div class="modal-box">
+    <strong>通報する</strong>
+    <p class="muted">運営が内容を確認します。連絡先など個人を特定できる情報は入力しないでください。</p>
+    <label>内容
+      <select id="r-type">
+        <option value="">選択してください</option>
+        <option>ハラスメント（性的・暴言・威圧など）</option>
+        <option>不適切な言動・誹謗中傷</option>
+        <option>無断の勧誘・営業</option>
+        <option>本人確認と異なる</option>
+        <option>その他</option>
+      </select>
+    </label>
+    <label>詳しい状況（任意）<textarea id="r-detail" rows="4" maxlength="500"></textarea></label>
+    <label><input type="checkbox" id="r-block"> 今後、この人との組み合わせを外してほしい</label>
+    <div class="urgent">身の危険を感じる場合は、まず110番や最寄りの警察署に連絡してください。</div>
+    <div class="actions">
+      <button onclick="closeReport()">やめる</button>
+      <button class="primary" onclick="submitReport()">通報する</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://htfkignghecuiesnkfod.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_yvNA4Nu8-ewDx0Kj3mLdzg_WrAdyRlP';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const KIND = { dinner:'ディナー', lunch:'ランチ', run:'ラン', special:'特別イベント' };
+const INDUSTRIES = ['金融','IT・SaaS','製造','コンサル','不動産','商社','広告・メディア','スタートアップ','その他'];
+const FUNCTIONS = ['営業','マーケティング','エンジニア','企画・経営','金融・投資','コンサル','財務・会計','人事','その他'];
+const GOALS = ['友達作り','キャリア','人脈形成','起業','投資'];
+
+let user = null;
+let profile = null;
+let events = [];
+let counts = {};
+let myApplied = new Set();
+let filterKind = 'all';
+let reportEventId = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const checked = name => [...document.querySelectorAll(`input[name=${name}]:checked`)].map(i => i.value);
+
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function eligible(p){
+  return !!p;
+}
+
+function fmtDate(iso){
+  return new Date(iso).toLocaleString('ja-JP', { month:'numeric', day:'numeric', weekday:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Tokyo' });
+}
+
+function seatText(ev){
+  const n = counts[ev.id] || 0;
+  if (n >= ev.max_size) return '満席';
+  if (n >= ev.min_size) return '成立（参加者確定）';
+  return `あと${ev.min_size - n}人で成立`;
+}
+
+function tab(name){
+  ['events','status','profile'].forEach(s => $('#' + s).hidden = s !== name);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+  if (name === 'events') loadEvents();
+  if (name === 'status') renderStatus();
+  if (name === 'profile') loadProfile();
+}
+
+function buildForms(){
+  $('#p-industries').innerHTML = INDUSTRIES.map(i => `<label><input type="checkbox" name="industry" value="${esc(i)}">${esc(i)}</label>`).join('');
+  $('#p-functions').innerHTML = FUNCTIONS.map(f => `<label><input type="checkbox" name="func" value="${esc(f)}">${esc(f)}</label>`).join('');
+  $('#p-goals').innerHTML = GOALS.map(g => `<label><input type="checkbox" name="goal" value="${esc(g)}">${esc(g)}</label>`).join('');
+  $('#filter').innerHTML = [['all','すべて'],['dinner','ディナー'],['lunch','ランチ'],['run','ラン'],['special','特別イベント']]
+    .map(([k,l]) => `<button data-k="${k}" class="${k==='all'?'on':''}">${l}</button>`).join('');
+  $('#filter').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    filterKind = b.dataset.k;
+    document.querySelectorAll('#filter button').forEach(x => x.classList.toggle('on', x === b));
+    renderEvents();
+  });
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => tab(b.dataset.t)));
+  $('#profile-form').addEventListener('submit', saveProfile);
+}
+
+async function sendLink(){
+  const email = $('#email').value.trim();
+  if (!email) { toast('メールアドレスを入力してください'); return; }
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href.split('#')[0] } });
+  $('#login-msg').textContent = error ? '送信できませんでした：' + error.message : 'メールを送りました。届いたリンクを開いてください。';
+}
+
+async function signOut(){
+  await sb.auth.signOut();
+  toast('ログアウトしました');
+}
+
+async function loadProfile(){
+  const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (error) { toast('プロフィールを読み込めませんでした'); return; }
+  profile = data;
+  if (!data) return;
+  $('#p-name').value = data.display_name ?? '';
+  $('#p-school').value = data.business_school ?? '';
+  $('#p-year').value = data.graduation_year ?? '';
+  $('#p-age').value = data.age_band ?? '';
+  $('#p-title').value = data.title ?? '';
+  $('#p-hometown').value = data.hometown ?? '';
+  $('#p-university').value = data.university ?? '';
+  $('#p-highschool').value = data.high_school ?? '';
+  $('#p-linkedin').value = data.linkedin_url ?? '';
+  document.querySelectorAll('input[name=industry]').forEach(i => i.checked = (data.industries || []).includes(i.value));
+  document.querySelectorAll('input[name=func]').forEach(i => i.checked = (data.functions || []).includes(i.value));
+  document.querySelectorAll('input[name=goal]').forEach(i => i.checked = (data.goals || []).includes(i.value));
+}
+
+async function saveProfile(e){
+  e.preventDefault();
+  const linkedin = $('#p-linkedin').value.trim();
+  const payload = {
+    id: user.id,
+    display_name: $('#p-name').value.trim(),
+    business_school: $('#p-school').value.trim() || null,
+    graduation_year: $('#p-year').value ? Number($('#p-year').value) : null,
+    age_band: $('#p-age').value || null,
+    title: $('#p-title').value.trim() || null,
+    hometown: $('#p-hometown').value.trim() || null,
+    university: $('#p-university').value.trim() || null,
+    high_school: $('#p-highschool').value.trim() || null,
+    linkedin_url: linkedin || null,
+    industries: checked('industry'),
+    functions: checked('func'),
+    goals: checked('goal')
+  };
+  if (!payload.display_name || !payload.industries.length) { toast('表示名と経験業界は必須です'); return; }
+  if (linkedin && !/^https:\/\/(www\.)?linkedin\.com\//.test(linkedin)) { toast('LinkedInのURLは https://www.linkedin.com/ で始めてください'); return; }
+  const { error } = await sb.from('profiles').upsert(payload);
+  if (error) { toast('保存できませんでした：' + error.message); return; }
+  profile = payload;
+  toast('プロフィールを保存しました');
+}
+
+async function loadEvents(){
+  const [evRes, cntRes, mineRes] = await Promise.all([
+    sb.from('events').select('*').order('starts_at'),
+    sb.rpc('get_event_counts'),
+    sb.from('applications').select('event_id').eq('user_id', user.id).eq('status', 'applied')
+  ]);
+  if (evRes.error) { toast('イベントを読み込めませんでした'); return; }
+  events = evRes.data || [];
+  counts = Object.fromEntries((cntRes.data || []).map(r => [r.event_id, r.applicants]));
+  myApplied = new Set((mineRes.data || []).map(r => r.event_id));
+  renderEvents();
+}
+
+function renderEvents(){
+  const list = events.filter(ev => filterKind === 'all' || ev.kind === filterKind);
+  $('#event-list').innerHTML = list.length ? list.map(ev => {
+    const n = counts[ev.id] || 0;
+    const mine = myApplied.has(ev.id);
+    let btn;
+    if (mine) btn = `<button disabled>申込み済み</button>`;
+    else if (n >= ev.max_size) btn = `<button disabled>満席</button>`;
+    else btn = `<button class="primary" onclick="apply('${ev.id}')">申し込む</button>`;
+    const price = ev.price_yen ? `<p class="muted">参加費：${Number(ev.price_yen).toLocaleString()}円（仮）</p>` : '';
+    return `<article class="card ${ev.kind === 'special' ? '' : ''}">
+      <div class="row"><strong>${esc(fmtDate(ev.starts_at))}</strong><span class="tag">${esc(KIND[ev.kind] || ev.kind)}</span></div>
+      <p>${esc(ev.area)}・${esc(ev.title)}</p>
+      <p class="muted">${ev.min_size}〜${ev.max_size}人 ・ 現在${n}人 ・ ${esc(seatText(ev))}</p>
+      ${price}
+      ${btn}
+    </article>`;
+  }).join('') : '<p class="muted">このカテゴリのイベントはまだありません。</p>';
+}
+
+async function apply(eventId){
+  if (!eligible(profile)) {
+    toast('申込みには、プロフィールの保存が必要です');
+    tab('profile');
+    return;
+  }
+  const { error } = await sb.from('applications').upsert(
+    { event_id: eventId, user_id: user.id, status: 'applied' },
+    { onConflict: 'event_id,user_id' }
+  );
+  if (error) { toast('申込みできませんでした：' + error.message); return; }
+  toast('申し込みました');
+  await loadEvents();
+}
+
+async function cancel(eventId){
+  const { error } = await sb.from('applications').update({ status: 'cancelled' }).eq('event_id', eventId).eq('user_id', user.id);
+  if (error) { toast('取り消せませんでした：' + error.message); return; }
+  toast('申込みを取り消しました');
+  await loadEvents();
+  renderStatus();
+}
+
+async function renderStatus(){
+  const { data, error } = await sb.from('applications')
+    .select('event_id, events(*)')
+    .eq('user_id', user.id)
+    .eq('status', 'applied');
+  if (error) { $('#status-list').innerHTML = '<p class="muted">読み込めませんでした。</p>'; return; }
+  if (!data || !data.length) { $('#status-list').innerHTML = '<p class="muted">まだ申込みはありません。</p>'; return; }
+
+  const cards = await Promise.all(data.map(async row => {
+    const ev = row.events;
+    const n = counts[ev.id] || 0;
+    let body;
+    if (n < ev.min_size) {
+      body = `<p class="muted">成立まであと${ev.min_size - n}人です。成立すると参加者の情報が表示されます。</p>`;
+    } else {
+      const { data: members, error: mErr } = await sb.rpc('get_event_members', { p_event: ev.id });
+      if (mErr) body = `<p class="muted">参加者を表示できませんでした。</p>`;
+      else body = `<p class="muted">参加者（${members.length}人）</p><ul class="members">${members.map(m => `
+        <li>${m.business_school ? esc(m.business_school) + '・' : ''}業界：${esc((m.industries || []).join('、'))}　職種：${esc((m.functions || []).join('、') || '未設定')}${m.title ? '・' + esc(m.title) : ''}
+          <div class="muted">目的：${esc((m.goals || []).join('、') || '未設定')}</div>
+          ${m.linkedin_url ? `<div class="muted"><a href="${esc(m.linkedin_url)}" target="_blank" rel="noopener">LinkedInを見る</a></div>` : ''}
+        </li>`).join('')}</ul>`;
+    }
+    return `<article class="card">
+      <div class="row"><strong>${esc(fmtDate(ev.starts_at))}</strong><span class="tag">${esc(KIND[ev.kind] || ev.kind)}</span></div>
+      <p>${esc(ev.area)}・${esc(ev.title)}</p>
+      ${body}
+      <button class="danger" onclick="cancel('${ev.id}')">申込みを取り消す</button>
+      <button class="link" onclick="openReport('${ev.id}')">通報</button>
+    </article>`;
+  }));
+  $('#status-list').innerHTML = cards.join('');
+}
+
+function openReport(eventId){
+  reportEventId = eventId;
+  $('#r-type').value = '';
+  $('#r-detail').value = '';
+  $('#r-block').checked = false;
+  $('#report-modal').hidden = false;
+}
+
+function closeReport(){
+  $('#report-modal').hidden = true;
+}
+
+async function submitReport(){
+  const category = $('#r-type').value;
+  if (!category) { toast('通報の内容を選んでください'); return; }
+  const { data, error } = await sb.from('reports').insert({
+    reporter_id: user.id,
+    event_id: reportEventId,
+    category,
+    detail: $('#r-detail').value.trim() || null,
+    want_block: $('#r-block').checked
+  }).select('id').single();
+  closeReport();
+  if (error) { toast('通報できませんでした：' + error.message); return; }
+  const ticket = String(data.id).slice(0, 8).toUpperCase();
+  toast(`受付番号 ${ticket}：運営が確認します`);
+}
+
+async function init(){
+  buildForms();
+  const { data } = await sb.auth.getSession();
+  setUser(data.session?.user ?? null);
+  sb.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+  $('#send-link').addEventListener('click', sendLink);
+}
+
+function setUser(u){
+  user = u;
+  $('#login').hidden = !!u;
+  $('#nav').hidden = !u;
+  if (u) {
+    loadProfile().then(() => tab('events'));
+  } else {
+    ['events','status','profile'].forEach(s => $('#' + s).hidden = true);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
