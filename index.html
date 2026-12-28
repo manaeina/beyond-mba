@@ -88,26 +88,20 @@
       <div class="notice">対象はMBAスクールの卒業生のみです。MBAスクールの卒業証明のみ有効です。</div>
       <p id="v-status" class="muted"></p>
       <div style="margin-top:10px;">
-        <p><strong>1. MBAスクールのメールで確認</strong></p>
-        <p class="muted">MBAスクールの公式メールアドレス（例：name@school.ac.uk）に確認コードを送る仕組みは準備中です。ログイン用のメールアドレスは変わりません。</p>
-        <p class="muted">すでにスクールのメールアドレスでログインしている方は、下のボタンで確認できます。</p>
-        <button type="button" onclick="claimSchool()">学校のメールで確認する</button>
-      </div>
-      <div style="margin-top:14px;">
-        <p><strong>2. MBAの卒業を示す書類を提出</strong></p>
+        <p><strong>1. MBAの卒業を示す書類を提出</strong></p>
         <p class="muted">MBAスクールの卒業証明書（卒業証書、成績証明書など）の画像かPDF。運営が確認し、確認後は書類を削除します。</p>
         <input type="file" id="v-file" accept="image/*,application/pdf">
         <button type="button" onclick="uploadDoc()">書類を提出する</button>
       </div>
       <div style="margin-top:14px;">
-        <p><strong>3. 同級生2人からの推薦</strong></p>
+        <p><strong>2. 同級生2人からの推薦</strong></p>
         <p class="muted">確認済みの同級生2人に、あなた宛の招待コードを作ってもらい、それぞれ下の枠に入力してください。</p>
         <input type="text" id="v-r1" placeholder="1人目の同級生のコード">
         <input type="text" id="v-r2" placeholder="2人目の同級生のコード" style="margin-top:8px;">
         <button type="button" onclick="redeemTwo()">2つのコードで確認する</button>
       </div>
       <div style="margin-top:14px;">
-        <p><strong>4. 招待コードを作って、誰かを推薦する</strong></p>
+        <p><strong>3. 招待コードを作って、誰かを推薦する</strong></p>
         <p class="muted">登録後は、招待コードを作って同級生に渡せます（未使用5件まで）。コードは1人1回使えます。推薦として数えられるのは、確認済みの方が作ったコードだけです。</p>
         <button type="button" onclick="createInvite()">招待コードを作る</button>
         <p class="muted">招待コード：<strong id="v-invite">---</strong></p>
@@ -394,21 +388,13 @@ async function renderStatus(){
   $('#status-list').innerHTML = cards.join('');
 }
 
-const VERIFY_LABEL = { school_email: '学校のメール', document: '卒業書類', peer: '同級生の推薦' };
+const VERIFY_LABEL = { document: '卒業書類', peer: '同級生の推薦' };
 
 function showVerification(p){
   if (!p) { $('#v-status').textContent = '未確認（プロフィールを保存すると、確認の手続きができます）'; return; }
   $('#v-status').textContent = p.verified
     ? `確認済み（${VERIFY_LABEL[p.verified_by] || '確認済み'}）`
     : '未確認';
-}
-
-async function claimSchool(){
-  const { data, error } = await sb.rpc('claim_school_email_verification');
-  if (error) { toast('確認できませんでした：' + error.message); return; }
-  if (!data) { toast('ログインに使ったメールが、対象の学校のものではありません'); return; }
-  toast('学校のメールで確認しました');
-  await loadProfile();
 }
 
 async function uploadDoc(){
