@@ -88,6 +88,16 @@
 
   <section id="profile" hidden>
     <div id="welcome" class="notice" hidden>ようこそ。イベントに申し込む前に、まずプロフィールを登録してください。表示名と経験業界だけ必須です。</div>
+    <div id="restore" class="card" hidden>
+      <strong>退会の手続き中です</strong>
+      <p class="muted">退会の日から30日以内なら、元に戻せます。30日を過ぎると、情報は完全に削除されます。</p>
+      <button class="primary" onclick="restoreAccount()">元に戻す</button>
+    </div>
+    <div class="card">
+      <strong>退会</strong>
+      <p class="muted">退会すると、申込みは取り消され、提出した書類は削除されます。プロフィールなどの情報は30日間残り、その間は元に戻せます。</p>
+      <button class="danger" onclick="withdrawAccount()">退会する</button>
+    </div>
     <div class="card">
       <strong>友達</strong>
       <p class="muted">友達はアプリに登録している人だけ追加できます。お互いの友達コードを入力すると、友達になります。友達からの招待だけ、イベントに誘えます。</p>
@@ -267,6 +277,7 @@ async function loadProfile(){
   profile = data;
   $('#welcome').hidden = !!data;
   showVerification(data);
+  $('#restore').hidden = !(data && data.deleted_at);
   if (!data) return;
   $('#p-name').value = data.display_name ?? '';
   $('#p-school').value = data.business_school ?? '';
@@ -481,6 +492,22 @@ async function addFriend(){
   toast('友達に追加しました');
 }
 
+async function withdrawAccount(){
+  if (!confirm('退会すると、申込みは取り消され、書類は削除されます。プロフィールなどは30日間残り、その間は元に戻せます。退会しますか？')) return;
+  const { error } = await sb.rpc('request_account_deletion');
+  if (error) { toast('退会できませんでした：' + error.message); return; }
+  await sb.auth.signOut();
+  toast('退会しました。30日以内にログインすると元に戻せます');
+}
+
+async function restoreAccount(){
+  const { error } = await sb.rpc('restore_account');
+  if (error) { toast('元に戻せませんでした：' + error.message); return; }
+  toast('元に戻しました');
+  await loadProfile();
+  tab('events');
+}
+
 function venueHtml(ev, n){
   if (n < ev.min_size) return '';
   if (ev.venue_name) return `<p class="muted">会場：${esc(ev.venue_name)}${ev.venue_address ? '（' + esc(ev.venue_address) + '）' : ''}${ev.venue_note ? '　' + esc(ev.venue_note) : ''}</p>`;
@@ -528,7 +555,7 @@ function setUser(u){
   $('#login').hidden = !!u;
   $('#nav').hidden = !u;
   if (u) {
-    loadProfile().then(() => tab(profile ? 'events' : 'profile'));
+    loadProfile().then(() => tab(profile && !profile.deleted_at ? 'events' : 'profile'));
   } else {
     ['events','status','profile'].forEach(s => $('#' + s).hidden = true);
   }
